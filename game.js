@@ -9,7 +9,7 @@ import { createAudio } from './audio.js'
 import { createSave, createSettings } from './save.js'
 import { createSettingsScreen } from './settings.js'
 import { drawPrompts } from './prompts.js'
-import { PALETTE, SKINS, WALL, drawShip, drawGate, drawRock, rockShape, drawDust, drawBackdrop, makeStars, glowStroke, halo, marker, withAlpha } from './art.js'
+import { PALETTE, SKINS, WALL, drawShip, drawGate, drawRock, rockShape, drawDust, drawBackdrop, makeStars, glowStroke, halo, marker, withAlpha, setLite } from './art.js'
 import { createMusic } from './music.js'
 
 const ID = 'flipwing'
@@ -799,8 +799,10 @@ function spawnPattern() {
 // ---------- Particles (capped; skipped shake/flash honour reduced shake)
 
 const MAX_PARTICLES = 320
+/** Graphics: Low (every TV) draws lighter glow: fewer sparks, one glow pass, a cached sky. */
+const lowGraphics = () => settings.data.quality === 'low'
 function spark(x, y, vx, vy, color, life) {
-  if (particles.length >= MAX_PARTICLES) particles.shift()
+  if (particles.length >= (lowGraphics() ? MAX_PARTICLES / 2 : MAX_PARTICLES)) particles.shift()
   particles.push({ kind: 'spark', x, y, vx, vy, color, life, max: life })
 }
 function ring(x, y, color, scale = 1) {
@@ -997,6 +999,7 @@ function draw() {
   const safe = fit.safe
   const w = fit.w
   const h = fit.h
+  setLite(lowGraphics())
   ctx.save()
   if (state.shake > 0 && !settings.data.reducedShake) ctx.translate((Math.random() - 0.5) * 22 * state.shake, (Math.random() - 0.5) * 22 * state.shake)
   const moving = state.screen === 'playing' && state.dying <= 0
@@ -1038,7 +1041,7 @@ function neonText(text, x, y, px, color, align = 'center') {
   ctx.lineJoin = 'round'
   ctx.globalCompositeOperation = 'lighter'
   ctx.strokeStyle = color
-  for (const [lw, a] of [[18, 0.08], [10, 0.14], [5, 0.3]]) {
+  for (const [lw, a] of lowGraphics() ? [[10, 0.3]] : [[18, 0.08], [10, 0.14], [5, 0.3]]) {
     ctx.globalAlpha = a
     ctx.lineWidth = lw
     ctx.strokeText(text, x, y)

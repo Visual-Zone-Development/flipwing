@@ -21,6 +21,17 @@ export const SKINS = [
   { id: 'ghost', name: 'White / Crimson', colors: ['#F4F7FF', '#FF2E4D'], price: 3000 }
 ]
 
+/**
+ * Lite glow, for Graphics: Low (every TV): one glow pass instead of three, a cached backdrop and
+ * fewer stars. The game turns it on from settings.data.quality; the art pages never do.
+ */
+let lite = false
+export function setLite(on) {
+  lite = Boolean(on)
+}
+const GLOW_PASSES = [[5, 0.07], [3, 0.12], [1.8, 0.22]]
+const LITE_PASSES = [[3, 0.2]]
+
 /** Stroke a path several times, wide and faint to thin and bright: a cheap neon glow. */
 export function glowStroke(ctx, path, color, width = 4, glow = 1) {
   ctx.save()
@@ -29,7 +40,8 @@ export function glowStroke(ctx, path, color, width = 4, glow = 1) {
   ctx.lineJoin = 'round'
   ctx.lineCap = 'round'
   if (glow > 0) {
-    for (const [w, a] of [[width * 5, 0.07], [width * 3, 0.12], [width * 1.8, 0.22]]) {
+    for (const [k, a] of lite ? LITE_PASSES : GLOW_PASSES) {
+      const w = width * k
       ctx.globalAlpha = a * glow
       ctx.lineWidth = w
       ctx.stroke(path)
@@ -280,7 +292,8 @@ export function makeStars(n, w, h, seed = 1) {
   return Array.from({ length: n }, () => ({ x: rnd() * w, y: rnd() * h, z: 0.2 + rnd() * 0.8, tw: rnd() * 6 }))
 }
 
-export function drawBackdrop(ctx, w, h, { stars, scroll = 0, speed = 0, t = 0, tint = '#3CF2FF' } = {}) {
+/** The sky under the stars: a gradient and two nebula glows. */
+function drawSky(ctx, w, h, tint) {
   const g = ctx.createLinearGradient(0, 0, 0, h)
   g.addColorStop(0, PALETTE.bg2)
   g.addColorStop(0.55, PALETTE.bg)
@@ -290,10 +303,42 @@ export function drawBackdrop(ctx, w, h, { stars, scroll = 0, speed = 0, t = 0, t
   // Distant nebula glow.
   halo(ctx, w * 0.2, h * 0.25, w * 0.7, '#5A2BFF', 0.12)
   halo(ctx, w * 0.85, h * 0.6, w * 0.6, tint, 0.06)
+}
+
+/** Lite: the sky drawn once per size and tint at the canvas's own pixels, then copied each frame. */
+const skies = new Map()
+let skySize = ''
+function cachedSky(ctx, w, h, tint) {
+  const px = ctx.canvas.height / h
+  const cw = Math.max(1, Math.round(w * px))
+  const ch = Math.max(1, Math.round(h * px))
+  const key = `${cw}x${ch}`
+  if (skySize !== key) {
+    skies.clear()
+    skySize = key
+  }
+  let sky = skies.get(tint)
+  if (!sky) {
+    sky = document.createElement('canvas')
+    sky.width = cw
+    sky.height = ch
+    const g = sky.getContext('2d')
+    g.scale(px, px)
+    drawSky(g, w, h, tint)
+    skies.set(tint, sky)
+  }
+  return sky
+}
+
+export function drawBackdrop(ctx, w, h, { stars, scroll = 0, speed = 0, t = 0, tint = '#3CF2FF' } = {}) {
+  if (lite) ctx.drawImage(cachedSky(ctx, w, h, tint), 0, 0, w, h)
+  else drawSky(ctx, w, h, tint)
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
   const streak = Math.min(1, speed / 1200)
-  for (const st of stars) {
+  // Lite draws every other star.
+  for (let i = 0; i < stars.length; i += lite ? 2 : 1) {
+    const st = stars[i]
     const y = (((st.y + scroll * st.z * 0.5) % h) + h) % h
     const len = 2 + streak * 46 * st.z * st.z
     const a = (0.35 + 0.5 * st.z) * (0.7 + 0.3 * Math.sin(t * 2 + st.tw))

@@ -2,7 +2,7 @@
 
 > Slide your thumb to weave a tiny starship through an asteroid stream, and tap to flip its colour so it slips through matching energy gates. How far can you get?
 
-*Status: shipped · Version: 1.4.0*
+*Status: shipped · Version: 1.4.1*
 
 ## Kickoff
 Answers from the kickoff interview ([kickoff.md](../../docs/game-design/kickoff.md)). Mark anything you decided yourself as *(assumed)*.
@@ -128,6 +128,7 @@ Answers from the kickoff interview ([kickoff.md](../../docs/game-design/kickoff.
 
 ## Changelog
 - 1.0.0: First version.
+- 1.4.1: Runtime files updated to the kit's current ones, so on a TV the game draws one pixel per CSS pixel and Graphics starts on Low. Graphics Low draws lighter glow: one glow pass instead of three on strokes and titles, the sky (gradient and nebula) drawn once and copied, every other star and half the sparks. Normal and High look as before.
 - 1.4.0: Swapping gates removed (the ghost gate, dashed swap line and flicker were confusing and disorienting). In their place from 80 s: **sliding gates**, where a split gate's colour divider or a narrow gap's opening glides side to side, so you track your lane or flip instead of guessing when it changes.
 - 1.3.0: New scoring. Score comes only from gates (50), late flips (+50) and stars (10), all times the multiplier; distance is its own record. The multiplier is a streak (×2 at 5, ×3 at 10, ×4 at 20, ×5 at 35; late flips count double), shown with a bar in the HUD and reset by a wasted flip or a broken shield. 120 stars in one run charge a one-hit shield. Stars are banked and spend in the new Hangar on ship colours (★ 300 / 750 / 1 500 / 3 000). Game over counts up a tally (gates, late flips, stars) before the score. Saves move to v2: best score resets (old scores counted distance), farthest distance and colours already earned are kept.
 - 1.2.1: Fixed a white haze left over the game over and menus after a crash.

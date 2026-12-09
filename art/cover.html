@@ -13,7 +13,7 @@ h1 .b{text-shadow:0 0 6px #FF4FD8,0 0 18px #FF4FD8,0 0 36px #FF4FD8}
 import { drawShip, drawGate, drawRock, rockShape, drawBackdrop, makeStars, SKINS, withAlpha, halo } from '../art.js'
 const ctx = document.getElementById('c').getContext('2d')
 const W = 720, H = 500, colors = SKINS[0].colors
-drawBackdrop(ctx, W, H, { stars: makeStars(90, W, H, 3), speed: 900, t: 1 })
+drawBackdrop(ctx, W, H, { stars: makeStars(90, W, H, 3), speed: 500, t: 1 })
 drawRock(ctx, 70, 250, 50, rockShape(50, 3), 0.4)
 drawRock(ctx, 660, 200, 36, rockShape(36, 9), 1)
 drawRock(ctx, 610, 345, 26, rockShape(26, 4), 2)

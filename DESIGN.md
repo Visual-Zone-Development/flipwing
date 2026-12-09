@@ -72,7 +72,7 @@ Answers from the kickoff interview ([kickoff.md](../../docs/game-design/kickoff.
 - **Rendering:** 2D canvas, additive glow drawn with layered strokes (no `shadowBlur`)
 - **Assets:** procedural
 - **Cover idea:** the ship mid-flip, half cyan half magenta, bursting through a split gate, title big at the top
-- **Hero idea:** ship streaking up-right through gates and rocks on the right half; calm starfield bottom-left
+- **Hero idea:** one moment, centred and high: the ship large, three quarters through its flip to magenta as it crosses a gate's magenta gap, one big asteroid just past it on the right, stardust ahead; calm, short star streaks; the lower left dark and empty for the title. `art/hero.html` lays itself out from the window, so the same page gives the hero, the banner and the 16:9 landscape
 
 ## Audio
 - **SFX:** flip (rising/falling zap by colour), gate pass (bright chord, higher with multiplier), late flip (sparkle), stardust (tick), death (noise + falling tone)
@@ -128,6 +128,7 @@ Answers from the kickoff interview ([kickoff.md](../../docs/game-design/kickoff.
 
 ## Changelog
 - 1.0.0: First version.
+- 1.4.2: New banner art. The hero fills every wide shape (it was a fixed 1920×450 canvas, a quarter of today's 3840×900 hero), with one subject: the ship mid-flip through a gate beside a close asteroid. The cover's star streaks are calmer to match.
 - 1.4.1: Runtime files updated to the kit's current ones, so on a TV the game draws one pixel per CSS pixel and Graphics starts on Low. Graphics Low draws lighter glow: one glow pass instead of three on strokes and titles, the sky (gradient and nebula) drawn once and copied, every other star and half the sparks. Normal and High look as before.
 - 1.4.0: Swapping gates removed (the ghost gate, dashed swap line and flicker were confusing and disorienting). In their place from 80 s: **sliding gates**, where a split gate's colour divider or a narrow gap's opening glides side to side, so you track your lane or flip instead of guessing when it changes.
 - 1.3.0: New scoring. Score comes only from gates (50), late flips (+50) and stars (10), all times the multiplier; distance is its own record. The multiplier is a streak (×2 at 5, ×3 at 10, ×4 at 20, ×5 at 35; late flips count double), shown with a bar in the HUD and reset by a wasted flip or a broken shield. 120 stars in one run charge a one-hit shield. Stars are banked and spend in the new Hangar on ship colours (★ 300 / 750 / 1 500 / 3 000). Game over counts up a tally (gates, late flips, stars) before the score. Saves move to v2: best score resets (old scores counted distance), farthest distance and colours already earned are kept.

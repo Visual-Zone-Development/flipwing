@@ -2,7 +2,7 @@
 
 ### Issue tracker
 
-Issues are tracked in GitHub Issues (`Visual-Zone-Development/pushplay-games`) via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues are tracked in GitHub Issues (`Visual-Zone-Development/flipwing`) via the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

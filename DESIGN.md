@@ -71,7 +71,7 @@ Answers from the kickoff interview ([kickoff.md](../../docs/game-design/kickoff.
 - **Menus (flight console):** angled cockpit panels with corner brackets; the selected one lit with a cyan-to-magenta wash and pointed at by a mini ship cursor; uppercase, letter-spaced labels. The title is three bands: logo and best, a scene (ship, gate, asteroids, controls as HUD tags) and the menu; asteroids stay inside the scene band, never over the menu
 - **Rendering:** 2D canvas, additive glow drawn with layered strokes (no `shadowBlur`)
 - **Assets:** procedural
-- **Cover idea:** the ship mid-flip, half cyan half magenta, bursting through a split gate, title big at the top
+- **Cover idea:** the ship mid-flip, half cyan half magenta, bursting through a split gate, title big at the top; the sky's violet comes back at the bottom edge, so the bare cover keeps its shape on the library's near-black ground
 - **Hero idea:** ship streaking up-right through gates and rocks on the right half; calm starfield bottom-left
 
 ## Audio

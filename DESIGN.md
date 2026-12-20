@@ -2,7 +2,7 @@
 
 > Slide your thumb to weave a tiny starship through an asteroid stream, and tap to flip its colour so it slips through matching energy gates. How far can you get?
 
-*Status: shipped · Version: 1.4.1*
+*Status: shipped · Version: 1.5.0*
 
 ## Kickoff
 Answers from the kickoff interview ([kickoff.md](../../docs/game-design/kickoff.md)). Mark anything you decided yourself as *(assumed)*.
@@ -75,8 +75,38 @@ Answers from the kickoff interview ([kickoff.md](../../docs/game-design/kickoff.
 - **Hero idea:** ship streaking up-right through gates and rocks on the right half; calm starfield bottom-left
 
 ## Audio
-- **SFX:** flip (rising/falling zap by colour), gate pass (bright chord, higher with multiplier), late flip (sparkle), stardust (tick), death (noise + falling tone)
-- **Music:** synthwave bass + arpeggio sequenced with `audio.tone` on the music bus, tempo 110 → 150 BPM with speed
+Everything is synthesised in code (no files): `voices.js` holds the shared voices (filtered, detuned oscillators and noise with sweeps, a generated reverb, an echo), `music.js` the score, `sfx.js` the effects. Both play on the runtime's buses (`audio.buses.music` / `.sfx`), so the Settings sliders work as before.
+
+**Music:** synthwave in A minor, arranged rather than looped. Four chord progressions (Am F C G · Am Em F G · F G Em Am · Am G F E) rotate every 8 bars. Tempo 112 → 150 BPM with speed (title 96, results 88). Layers change only on a bar line:
+
+| When | What plays |
+|---|---|
+| Title | pad, sparse arpeggio, slow bass; no drums |
+| Run start | + kick, driving bass, full arpeggio |
+| Stage 1 (30 s) or ×2 | + closed hats, snare on 2 and 4 |
+| Stage 2 (55 s) or ×3 | + open off-beat hats and sixteenths; bass bounces an octave |
+| ×5 (overdrive) | + lead melody |
+| Results | pad and a dark arpeggio |
+
+Filters open as the multiplier climbs; everything but the drums pumps under the kick; the arpeggio and lead go through a dotted-eighth echo and the reverb. A new stage plays a riser and a cymbal on the next downbeat; a death closes a filter over the whole mix until the results music starts.
+
+**SFX** (pitched ones in A minor pentatonic, so they sit in the music's key; the same sound restarts at most every 40 ms):
+
+| Event | Sound |
+|---|---|
+| Flip | band-passed swish (up to colour B, down to A) + a filtered chirp |
+| Gate | thump + noise crack + a triad that climbs with the multiplier |
+| Late flip | four-note sparkle up high, in reverb |
+| Multiplier up | rising saw arpeggio over a whoosh |
+| Star | sine bell walking up the scale along a line of stars (resets after 0.6 s) |
+| Shield ready / broken | rising chord swell / glass shatter + falling ping |
+| Streak lost | filtered saw sagging down |
+| Death | sub boom + roar under a closing filter + falling saw |
+| Menu move / choose / back | soft tick / two-note up / two-note down |
+| Tally line / new best | rising plucks / a fanfare on the score line |
+| Hangar buy / not enough stars | arpeggio / low buzz |
+
+Levels (offline render, music slider 0.8): music peaks about 0.6, effects about 0.62, nothing clips; the music's energy above 250 Hz is within 6 dB of the whole mix, so it holds up on a phone speaker.
 
 ## Scope
 **v1 must-haves**
@@ -128,6 +158,7 @@ Answers from the kickoff interview ([kickoff.md](../../docs/game-design/kickoff.
 
 ## Changelog
 - 1.0.0: First version.
+- 1.5.0: New sound. The music is an arrangement that builds through a run (drums at the first stage, open hats and a bouncing bass at the second, a lead melody at ×5, filters opening with the multiplier, a pumping mix with echo and reverb, four rotating progressions, a riser and cymbal on each stage, a filter-dive on death, its own results music). Every effect is layered (body, transient, reverb tail) and in the music's key; menus now tick and click; a new best plays a fanfare on the tally.
 - 1.4.1: Runtime files updated to the kit's current ones, so on a TV the game draws one pixel per CSS pixel and Graphics starts on Low. Graphics Low draws lighter glow: one glow pass instead of three on strokes and titles, the sky (gradient and nebula) drawn once and copied, every other star and half the sparks. Normal and High look as before.
 - 1.4.0: Swapping gates removed (the ghost gate, dashed swap line and flicker were confusing and disorienting). In their place from 80 s: **sliding gates**, where a split gate's colour divider or a narrow gap's opening glides side to side, so you track your lane or flip instead of guessing when it changes.
 - 1.3.0: New scoring. Score comes only from gates (50), late flips (+50) and stars (10), all times the multiplier; distance is its own record. The multiplier is a streak (×2 at 5, ×3 at 10, ×4 at 20, ×5 at 35; late flips count double), shown with a bar in the HUD and reset by a wasted flip or a broken shield. 120 stars in one run charge a one-hit shield. Stars are banked and spend in the new Hangar on ship colours (★ 300 / 750 / 1 500 / 3 000). Game over counts up a tally (gates, late flips, stars) before the score. Saves move to v2: best score resets (old scores counted distance), farthest distance and colours already earned are kept.

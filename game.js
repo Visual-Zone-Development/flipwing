@@ -11,6 +11,7 @@ import { createSettingsScreen } from './settings.js'
 import { drawPrompts } from './prompts.js'
 import { PALETTE, SKINS, WALL, drawShip, drawGate, drawRock, rockShape, drawDust, drawBackdrop, makeStars, glowStroke, halo, marker, withAlpha, setLite } from './art.js'
 import { createMusic } from './music.js'
+import { createSfx } from './sfx.js'
 
 const ID = 'flipwing'
 /** The smallest space; with fill the canvas grows to the phone's shape. Difficulty lives in a 720-wide column. */
@@ -73,6 +74,7 @@ const TUNING = {
 const settings = createSettings(ID, { vibrate: true }) // flipwing-settings-v1
 const audio = createAudio({ settings })
 const music = createMusic(audio)
+const sfx = createSfx(audio)
 const OLD_UNLOCKS = { classic: 0, toxic: 1500, solar: 4000, reef: 8000, ghost: 15000 }
 const save = createSave(ID, 2, { best: 0, bestDist: 0, skin: 'classic', runs: 0, stars: 0, owned: ['classic'] }, (old) => ({
   // v1 scored distance, so its best can't be compared: it resets. Distance, runs and colours earned stay.
@@ -323,7 +325,7 @@ function endRound() {
   state.tallyTicks = 0
   overMenu.select('again')
   buildMenus()
-  music.setMode('title')
+  music.setMode('over')
 }
 
 // ---------- Update
@@ -335,14 +337,14 @@ function update(dt) {
   if (state.screen === 'title') state.bgScroll += 320 * dt
   else if (state.screen === 'playing' && state.dying <= 0) state.bgScroll += state.speed * dt
   layout()
-  music.update(state.screen === 'playing' ? state.speed : TUNING.startSpeed, state.screen !== 'paused')
+  music.update(state.screen === 'playing' ? state.speed : TUNING.startSpeed, state.screen !== 'paused', { stage: state.stage ?? 0, mult: state.mult ?? 1 })
   updateParticles(dt * (state.dying > 0 ? TUNING.deathSlowmo : 1))
   switch (state.screen) {
     case 'title': {
       updateTitleScene(dt)
       if (state.hangarMsg && (state.hangarMsg.t -= dt) <= 0) state.hangarMsg = null
       if (state.panel === 'hangar') return updateHangar(dt)
-      const choice = titleMenu.update(input, dt)
+      const choice = menuSound(titleMenu, titleMenu.update(input, dt))
       if (choice === 'play') startRound()
       if (choice === 'hangar') {
         state.panel = 'hangar'
@@ -352,13 +354,13 @@ function update(dt) {
       return
     }
     case 'settings':
-      if (settingsScreen.update(input, dt) === 'back') {
+      if (menuSound(settingsScreen.menu, settingsScreen.update(input, dt)) === 'back') {
         state.screen = state.from
         buildMenus()
       }
       return
     case 'paused': {
-      const choice = pauseMenu.update(input, dt)
+      const choice = menuSound(pauseMenu, pauseMenu.update(input, dt))
       if (choice === 'resume' || choice === 'back') state.screen = 'playing'
       if (choice === 'restart') startRound()
       if (choice === 'settings') openSettings('paused')
@@ -369,13 +371,27 @@ function update(dt) {
       updateTally(dt)
       state.overLock -= dt
       if (state.overLock > 0) return
-      const choice = overMenu.update(input, dt)
+      const choice = menuSound(overMenu, overMenu.update(input, dt))
       if (choice === 'again') startRound()
       if (choice === 'title' || choice === 'back') toTitle()
       return
     }
   }
   play(dt)
+}
+
+/**
+ * Menus tick when the highlight moves and sound when something is chosen. Pass the menu and what
+ * its update returned; returns the choice unchanged. quiet: the caller plays its own choose sound.
+ */
+const menuSeen = new WeakMap()
+function menuSound(menu, choice, quiet = false) {
+  const id = menu.selected?.id
+  if (menuSeen.has(menu) && menuSeen.get(menu) !== id) sfx.menuMove()
+  menuSeen.set(menu, id)
+  if (choice === 'back') sfx.menuBack()
+  else if (choice && !quiet) sfx.menuChoose()
+  return choice
 }
 
 function vibrate(ms) {
@@ -390,7 +406,7 @@ function flip() {
   s.lastFlip = state.t
   if (state.screen === 'playing' && state.gates >= 3 && !gateComing()) loseStreak('WASTED FLIP')
   const up = s.which === 1
-  audio.tone({ freq: up ? 620 : 880, dur: 0.09, slide: up ? 380 : -380, gain: 0.12 })
+  sfx.flip(up)
   vibrate(8)
   const c = colors()[s.which]
   for (let i = 0; i < 10; i++) {
@@ -468,8 +484,7 @@ function play(rawDt) {
   if (next && state.t >= next.at) {
     state.stage++
     state.banner = { text: next.name, tip: next.tip, t: 2.8 }
-    audio.tone({ freq: 392, dur: 0.14, type: 'triangle', gain: 0.16 })
-    audio.tone({ freq: 587, dur: 0.22, type: 'triangle', gain: 0.16, delay: 0.12 })
+    music.stage()
   }
   if (state.banner && (state.banner.t -= dt) <= 0) state.banner = null
 
@@ -546,19 +561,17 @@ function passGate(g) {
     state.pts.late += latePts
     pts += latePts
     popup('LATE FLIP!', s.x, shipY() - 130, c, 46)
-    ;[0, 0.06, 0.12].forEach((d, i) => audio.tone({ freq: 1046 * (1 + i * 0.25), dur: 0.08, type: 'triangle', gain: 0.1, delay: d }))
+    sfx.late()
     if (!settings.data.reducedShake) state.flash = 0.35
   }
   state.score += pts
   popup(state.mult > 1 ? `+${pts}  ×${state.mult}` : `+${pts}`, s.x, shipY() - 76, state.mult > 1 ? colors()[1] : PALETTE.text, 36)
-  const pitch = 1 + (state.mult - 1) * 0.12
-  audio.tone({ freq: 523 * pitch, dur: 0.16, type: 'triangle', gain: 0.14 })
-  audio.tone({ freq: 784 * pitch, dur: 0.2, type: 'triangle', gain: 0.1, delay: 0.03 })
+  sfx.gate(state.mult)
   if (state.mult > before) {
     // A new multiplier level is an event.
     state.multPop = 1
     popup(`×${state.mult}`, TUNING.column / 2, fit.h * 0.32, colors()[1], 120)
-    ;[0, 0.08, 0.16, 0.24].forEach((d, i) => audio.tone({ freq: [523, 659, 784, 1047][i] * pitch, dur: 0.14, type: 'triangle', gain: 0.14, delay: d }))
+    sfx.multUp(state.mult)
     vibrate(30)
   }
   // The matched segment shatters.
@@ -582,7 +595,7 @@ function loseStreak(reason) {
   state.streak = 0
   state.mult = 1
   popup(reason, state.ship.x, shipY() - 130, PALETTE.rock, 38)
-  audio.tone({ freq: 220, dur: 0.22, type: 'sawtooth', gain: 0.1, slide: -90 })
+  sfx.streakLost()
 }
 
 /** Something would end the run: the shield takes it if it's up. Returns true when the run ends. */
@@ -610,8 +623,7 @@ function breakShield(th) {
   }
   ring(o + state.ship.x, sy, '#FFFFFF', 1.4)
   state.shake = settings.data.reducedShake ? 0 : 0.35
-  audio.noise({ dur: 0.3, gain: 0.25 })
-  audio.tone({ freq: 880, dur: 0.3, type: 'square', gain: 0.1, slide: -600 })
+  sfx.shieldBreak()
   vibrate(60)
   popup('SHIELD BROKEN', state.ship.x, shipY() - 170, '#FFFFFF', 40)
   loseStreak('STREAK LOST')
@@ -639,8 +651,10 @@ function collectDust(d) {
   state.score += pts
   state.pts.stars += pts
   state.starsRun++
-  state.dustChain = (state.dustChain || 0) + 1
-  audio.tone({ freq: 1200 + (state.dustChain % 8) * 90, dur: 0.05, type: 'sine', gain: 0.07 })
+  // A line of stars walks up the scale; a pause between pickups starts it again.
+  state.dustChain = state.t - (state.dustAt ?? -9) < 0.6 ? (state.dustChain || 0) + 1 : 0
+  state.dustAt = state.t
+  sfx.star(state.dustChain)
   for (let i = 0; i < 5; i++) spark(ox() + d.x, d.y, (Math.random() - 0.5) * 240, (Math.random() - 0.5) * 240, PALETTE.dust, 0.3)
   // Stars charge the shield (slowly: it takes a lot of them).
   if (!state.shield) {
@@ -648,7 +662,7 @@ function collectDust(d) {
     if (state.shieldCharge >= TUNING.shieldStars) {
       state.shield = true
       popup('SHIELD READY', state.ship.x, shipY() - 150, '#FFFFFF', 44)
-      ;[0, 0.1, 0.2].forEach((dl, i) => audio.tone({ freq: [660, 880, 1320][i], dur: 0.2, type: 'triangle', gain: 0.14, delay: dl }))
+      sfx.shieldReady()
       vibrate(40)
     }
   }
@@ -671,8 +685,8 @@ function die(cause) {
   state.shake = settings.data.reducedShake ? 0 : 0.6
   if (!settings.data.reducedShake) state.flash = 0.6
   state.deathCause = cause.kind
-  audio.noise({ dur: 0.6, gain: 0.32 })
-  audio.tone({ freq: 320, dur: 0.7, type: 'sawtooth', gain: 0.16, slide: -260 })
+  sfx.death()
+  music.crash()
   vibrate(160)
 }
 
@@ -879,7 +893,7 @@ function titleShipY() {
 // ---------- Hangar: spend banked stars on ship colours
 
 function updateHangar(dt) {
-  const choice = hangarMenu.update(input, dt)
+  const choice = menuSound(hangarMenu, hangarMenu.update(input, dt), true)
   if (choice === 'back') {
     state.panel = null
     return
@@ -888,18 +902,18 @@ function updateHangar(dt) {
   if (!k) return
   if (owns(k.id)) {
     save.data.skin = k.id
-    audio.tone({ freq: 700, dur: 0.08, gain: 0.12 })
+    sfx.menuChoose()
   } else if (save.data.stars >= k.price) {
     save.data.stars -= k.price
     save.data.owned.push(k.id)
     save.data.skin = k.id
     state.hangarMsg = { text: `${k.name.toUpperCase()} BOUGHT`, color: k.colors[0], t: 2 }
-    ;[0, 0.1, 0.2, 0.3].forEach((d, i) => audio.tone({ freq: [523, 659, 784, 1047][i], dur: 0.18, type: 'triangle', gain: 0.16, delay: d }))
+    sfx.buy()
     const r = hangarMenu.rect(SKINS.indexOf(k))
     for (let i = 0; i < 30; i++) spark(r.x + 70, r.y + r.h / 2, rnd(-300, 300), rnd(-300, 300), k.colors[i % 2], 0.6)
   } else {
     state.hangarMsg = { text: `★ ${fmt(k.price - save.data.stars)} MORE NEEDED`, color: PALETTE.rock, t: 1.6 }
-    audio.tone({ freq: 160, dur: 0.18, type: 'sawtooth', gain: 0.1 })
+    sfx.denied()
   }
   save.save()
 }
@@ -989,7 +1003,9 @@ function updateTally(dt) {
   const shown = Math.min(TALLY_LINES + 1, Math.floor((state.tallyT - 0.3) / TALLY_STEP) + 1)
   while (state.tallyTicks < shown) {
     state.tallyTicks++
-    audio.tone({ freq: 600 + state.tallyTicks * 120, dur: 0.06, type: 'square', gain: 0.08 })
+    // The last tick is the score itself: a fanfare when it's a new best.
+    if (state.tallyTicks === TALLY_LINES + 1 && state.newBest) sfx.newBest()
+    else sfx.tally(state.tallyTicks)
   }
 }
 

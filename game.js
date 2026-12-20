@@ -11,7 +11,8 @@ import { createSettingsScreen } from './settings.js'
 import { drawPrompts } from './prompts.js'
 import { PALETTE, SKINS, WALL, drawShip, drawGate, drawRock, rockShape, drawDust, drawBackdrop, makeStars, glowStroke, halo, marker, withAlpha, setLite } from './art.js'
 import { createMusic } from './music.js'
-import { createSfx } from './sfx.js'
+import { createSfx, SAMPLES } from './sfx.js'
+import { createBank } from './voices.js'
 
 const ID = 'flipwing'
 /** The smallest space; with fill the canvas grows to the phone's shape. Difficulty lives in a 720-wide column. */
@@ -73,8 +74,9 @@ const TUNING = {
 
 const settings = createSettings(ID, { vibrate: true }) // flipwing-settings-v1
 const audio = createAudio({ settings })
-const music = createMusic(audio)
-const sfx = createSfx(audio)
+const bank = createBank(audio, SAMPLES) // recorded one-shots in assets/sfx, loaded once
+const music = createMusic(audio, bank)
+const sfx = createSfx(audio, bank)
 const OLD_UNLOCKS = { classic: 0, toxic: 1500, solar: 4000, reef: 8000, ghost: 15000 }
 const save = createSave(ID, 2, { best: 0, bestDist: 0, skin: 'classic', runs: 0, stars: 0, owned: ['classic'] }, (old) => ({
   // v1 scored distance, so its best can't be compared: it resets. Distance, runs and colours earned stay.

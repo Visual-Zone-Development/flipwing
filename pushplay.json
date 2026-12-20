@@ -4,7 +4,7 @@
   "name": "Flipwing",
   "description": "Slide your thumb to weave a starship through an asteroid stream and tap to flip its colour through matching energy gates. Build a streak for a bigger multiplier, flip at the last moment for bonus points, and collect stars to charge a shield and buy new ship colours.",
   "version": "1.5.0",
-  "whatsNew": { "1.5.0": "All-new sound. The music builds as your run heats up: drums kick in at the first new stage, the synths open up as your multiplier climbs, and at ×5 a lead melody takes off. Every flip, gate, star and crash has a fuller sound, and the menus click." },
+  "whatsNew": { "1.5.0": "All-new sound. The music builds as your run heats up: real drums kick in at the first new stage, plucked strings and a bass get brighter as your multiplier climbs, and at ×5 a vibraphone melody takes off. Gates ring like glass, the shield shatters, the menus click like chips on a table." },
   "entry": {
     "web": "index.html"
   },

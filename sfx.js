@@ -1,17 +1,22 @@
-// Flipwing's sound effects: each one layered from a few voices (a body, a transient, a tail in a
-// short reverb) instead of a single beep, all on the SFX bus. Pitched sounds sit in A minor
-// pentatonic, the music's key, so they never clash with it. Game code only calls sfx.<name>().
+// Flipwing's sound effects. Each is built on a recorded hit (assets/sfx: Kenney's CC0 glass,
+// metal, wood, cloth and ceramic chips) with a played note or a touch of synth on top, so they
+// sound like things happening rather than beeps. Notes are played on a mallet in A minor
+// pentatonic, the music's key. All on the SFX bus. Game code only calls sfx.<name>().
 
-import { makeReverb, midiHz, noise, osc } from './voices.js'
+import { mallet, noise, osc, sample, makeReverb } from './voices.js'
+
+/** Every recorded one-shot the game loads (assets/sfx/<name>.ogg), for createBank. */
+export const SAMPLES = ['kick', 'snare', 'shaker', 'crash', 'swish-1', 'swish-2', 'glass-1', 'glass-2', 'glass-3', 'glass-break', 'bell', 'metal-hit', 'thud', 'knock', 'chip-1', 'chip-2', 'chips-stack', 'chips-handle', 'card']
 
 /** A minor pentatonic from A4 upwards: star pickups walk up it. */
 const PENTA = [69, 72, 74, 76, 79, 81, 84, 86, 88, 91, 93]
-const jitter = (f, amount = 0.04) => f * (1 + (Math.random() * 2 - 1) * amount)
+const vary = (amount = 0.05) => 1 + (Math.random() * 2 - 1) * amount
 
-export function createSfx(audio) {
+export function createSfx(audio, bank) {
   const ctx = audio.ctx
   let chain = null
   const lastAt = {}
+  let round = 0
   function setup() {
     if (!ctx) return false
     if (!chain) {
@@ -27,7 +32,7 @@ export function createSfx(audio) {
     return true
   }
   /** Runs a sound unless the same one started under 40 ms ago (stacked copies only get louder). */
-  const play = (name, fn) => () => {
+  const play = (name, fn) => {
     if (!setup()) return
     const now = ctx.currentTime
     if (lastAt[name] !== undefined && now - lastAt[name] < 0.04) return
@@ -35,113 +40,127 @@ export function createSfx(audio) {
     fn(now)
   }
   const verb = (amount) => [{ node: chain.reverb, amount }]
+  const rec = (name) => bank?.get(name) ?? null
+  /** One of several takes, in turn, so repeats never sound identical. */
+  const take = (...names) => rec(names[round++ % names.length])
+  const hit = (t, name, opts = {}) => sample(ctx, chain.out, { t, buf: typeof name === 'string' ? rec(name) : name, ...opts })
+  const note = (t, midi, opts = {}) => mallet(ctx, chain.out, { t, midi, ...opts })
 
-  const sfx = {
-    /** Flip: a swish and a chirp, up to colour B and down to colour A. */
+  return {
+    /** Flip: a cloth swish, with a soft chirp up (colour B) or down (colour A) to say which way. */
     flip(up) {
       play('flip', (t) => {
-        noise(ctx, chain.out, { t, dur: 0.13, gain: 0.16, filter: up ? { f0: 900, f1: 5000, q: 2.5 } : { f0: 5000, f1: 900, q: 2.5 } })
-        osc(ctx, chain.out, { t, dur: 0.1, f0: jitter(up ? 620 : 1000), f1: up ? 1050 : 560, type: 'square', gain: 0.06, filter: { f0: 3000, q: 1 }, sends: verb(0.2) })
-      })()
+        hit(t, take('swish-1', 'swish-2'), { rate: (up ? 1.15 : 0.9) * vary(0.04), gain: 0.55, filter: { type: 'highpass', f0: 400 } })
+        osc(ctx, chain.out, { t, dur: 0.08, f0: up ? 700 : 1000, f1: up ? 1000 : 640, type: 'triangle', gain: 0.035, sends: verb(0.2) })
+      })
     },
-    /** A gate burst: a thump, a crack of noise and a chord that climbs with the multiplier. */
+    /** A gate burst: a glass hit and a struck chord that climbs with the multiplier. */
     gate(mult) {
       play('gate', (t) => {
-        osc(ctx, chain.out, { t, dur: 0.16, f0: 190, f1: 60, glide: 0.08, gain: 0.3 })
-        noise(ctx, chain.out, { t, dur: 0.12, gain: 0.14, filter: { type: 'highpass', f0: 2500 } })
+        hit(t, take('glass-1', 'glass-2', 'glass-3'), { rate: (0.9 + mult * 0.05) * vary(0.03), gain: 0.4, sends: verb(0.3) })
+        osc(ctx, chain.out, { t, dur: 0.12, f0: 160, f1: 60, glide: 0.07, gain: 0.16 })
         const root = 69 + [0, 0, 2, 3, 5, 7][mult] // A, A, B, C, D, E
-        for (const [i, n] of [0, 7, 12].entries()) {
-          osc(ctx, chain.out, { t: t + i * 0.015, dur: 0.32, f0: midiHz(root + n), type: 'triangle', gain: 0.07, sends: verb(0.4) })
-          osc(ctx, chain.out, { t: t + i * 0.015, dur: 0.18, f0: midiHz(root + n), type: 'sawtooth', gain: 0.025, filter: { f0: 4000, f1: 900 } })
-        }
-      })()
+        ;[0, 7, 12].forEach((n, i) => note(t + i * 0.018, root + n, { dur: 0.6, gain: 0.07, sends: verb(0.4) }))
+      })
     },
-    /** Late flip: a quick sparkling run up high. */
+    /** Late flip: glass high and bright, then a quick run up on the vibraphone. */
     late() {
       play('late', (t) => {
-        ;[81, 84, 88, 93].forEach((n, i) => osc(ctx, chain.out, { t: t + i * 0.045, dur: 0.22, f0: midiHz(n + 12), type: 'sine', gain: 0.07, sends: verb(0.6) }))
-        noise(ctx, chain.out, { t, dur: 0.25, gain: 0.05, filter: { type: 'highpass', f0: 9000 } })
-      })()
+        hit(t, take('glass-2', 'glass-3'), { rate: 1.6, gain: 0.3, sends: verb(0.5) })
+        ;[81, 84, 88, 93].forEach((n, i) => note(t + 0.03 + i * 0.045, n + 12, { dur: 0.5, gain: 0.05, sends: verb(0.6) }))
+      })
     },
-    /** A new multiplier level: a rising arpeggio over a whoosh. */
+    /** A new multiplier level: a swish up into a rising mallet arpeggio. */
     multUp(mult) {
       play('multUp', (t) => {
+        hit(t, rec('swish-1'), { rate: 1.3, gain: 0.4 })
         const base = 57 + mult * 2
-        ;[0, 4, 7, 12, 16].forEach((n, i) => osc(ctx, chain.out, { t: t + i * 0.05, dur: 0.26, f0: midiHz(base + 12 + n), type: 'sawtooth', detune: [-7, 7], gain: 0.05, filter: { f0: 5000, f1: 1500 }, sends: verb(0.5) }))
-        noise(ctx, chain.out, { t, dur: 0.35, gain: 0.08, attack: 0.25, filter: { f0: 800, f1: 6000, q: 2 } })
-      })()
+        ;[0, 4, 7, 12, 16].forEach((n, i) => note(t + 0.04 + i * 0.05, base + 12 + n, { dur: 0.7, gain: 0.07, tremolo: 6, sends: verb(0.5) }))
+      })
     },
-    /** A star: a soft bell that walks up the scale while the chain lasts. */
-    star(chain_) {
+    /** A star: a small mallet note that walks up the scale while the line of stars lasts. */
+    star(step) {
       play('star', (t) => {
-        const n = PENTA[chain_ % PENTA.length] + 12
-        osc(ctx, chain.out, { t, dur: 0.18, f0: midiHz(n), type: 'sine', gain: 0.07, sends: verb(0.4) })
-        osc(ctx, chain.out, { t, dur: 0.06, f0: midiHz(n + 19), type: 'sine', gain: 0.025 })
-      })()
+        note(t, PENTA[step % PENTA.length] + 12, { dur: 0.35, gain: 0.06, sends: verb(0.35) })
+      })
     },
+    /** The shield is ready: a struck bell under a bright chord. */
     shieldReady() {
       play('shieldReady', (t) => {
-        for (const [i, n] of [69, 76, 81, 88].entries()) osc(ctx, chain.out, { t: t + i * 0.06, dur: 0.7, f0: midiHz(n), type: 'triangle', detune: [-6, 6], gain: 0.06, attack: 0.04, sends: verb(0.6) })
-        noise(ctx, chain.out, { t, dur: 0.6, gain: 0.05, attack: 0.3, filter: { f0: 2000, f1: 9000, q: 3 } })
-      })()
+        hit(t, rec('bell'), { rate: 1.25, gain: 0.35, sends: verb(0.6) })
+        ;[69, 76, 81, 88].forEach((n, i) => note(t + i * 0.06, n, { dur: 1.2, gain: 0.06, tremolo: 5, sends: verb(0.6) }))
+      })
     },
-    /** The shield shatters: glass and a falling ping. */
+    /** The shield shatters: breaking glass and a thud. */
     shieldBreak() {
       play('shieldBreak', (t) => {
-        noise(ctx, chain.out, { t, dur: 0.4, gain: 0.22, filter: { type: 'highpass', f0: 4000, f1: 1500 }, sends: verb(0.5) })
-        osc(ctx, chain.out, { t, dur: 0.35, f0: 2200, f1: 300, type: 'square', detune: [-15, 15], gain: 0.05, filter: { f0: 5000 } })
-        osc(ctx, chain.out, { t, dur: 0.25, f0: 150, f1: 50, gain: 0.25 })
-      })()
+        hit(t, rec('glass-break'), { gain: 0.6, sends: verb(0.5) })
+        hit(t, rec('thud'), { rate: 1.1, gain: 0.3 })
+      })
     },
-    /** The streak breaks: a short sag down. */
+    /** The streak breaks: a dull knock and two low notes falling. */
     streakLost() {
       play('streakLost', (t) => {
-        osc(ctx, chain.out, { t, dur: 0.3, f0: 330, f1: 110, type: 'sawtooth', detune: [-10, 10], gain: 0.08, filter: { f0: 2200, f1: 400 } })
-      })()
+        hit(t, rec('knock'), { rate: 0.8, gain: 0.4 })
+        note(t, 57, { dur: 0.3, gain: 0.07 })
+        note(t + 0.1, 52, { dur: 0.45, gain: 0.07 })
+      })
     },
-    /** The ship explodes: a deep boom, a roar that darkens, and a falling tone. */
+    /** The ship is destroyed: a metal crash and a heavy hit over a deep boom and a darkening roar. */
     death() {
       play('death', (t) => {
-        osc(ctx, chain.out, { t, dur: 0.9, f0: 120, f1: 30, glide: 0.5, gain: 0.45 })
-        noise(ctx, chain.out, { t, dur: 1.1, gain: 0.32, filter: { type: 'lowpass', f0: 7000, f1: 180, q: 0.8 }, sends: verb(0.6) })
-        osc(ctx, chain.out, { t, dur: 0.8, f0: 330, f1: 55, type: 'sawtooth', detune: [-14, 14], gain: 0.09, filter: { f0: 2500, f1: 200 } })
-      })()
+        hit(t, rec('metal-hit'), { rate: 0.7, gain: 0.55, sends: verb(0.6) })
+        hit(t, rec('thud'), { rate: 0.75, gain: 0.5 })
+        osc(ctx, chain.out, { t, dur: 0.9, f0: 110, f1: 30, glide: 0.5, gain: 0.35 })
+        noise(ctx, chain.out, { t, dur: 1.1, gain: 0.2, filter: { type: 'lowpass', f0: 5000, f1: 160, q: 0.7 }, sends: verb(0.6) })
+      })
     },
-    // Menus
+    // Menus: ceramic chips, like counters on a table.
     menuMove() {
-      play('menuMove', (t) => osc(ctx, chain.out, { t, dur: 0.04, f0: 1760, type: 'sine', gain: 0.05, filter: { f0: 3000 } }))()
+      play('menuMove', (t) => hit(t, take('chip-1', 'chip-2'), { rate: 1.1 * vary(0.03), gain: 0.25 }))
     },
     menuChoose() {
       play('menuChoose', (t) => {
-        osc(ctx, chain.out, { t, dur: 0.08, f0: midiHz(76), type: 'square', gain: 0.05, filter: { f0: 2500 } })
-        osc(ctx, chain.out, { t: t + 0.05, dur: 0.14, f0: midiHz(81), type: 'square', gain: 0.05, filter: { f0: 2500 }, sends: verb(0.3) })
-      })()
+        hit(t, rec('chips-stack'), { gain: 0.35 })
+        note(t, 76, { dur: 0.3, gain: 0.06 })
+        note(t + 0.06, 81, { dur: 0.45, gain: 0.06, sends: verb(0.3) })
+      })
     },
     menuBack() {
       play('menuBack', (t) => {
-        osc(ctx, chain.out, { t, dur: 0.08, f0: midiHz(81), type: 'square', gain: 0.045, filter: { f0: 2000 } })
-        osc(ctx, chain.out, { t: t + 0.05, dur: 0.12, f0: midiHz(76), type: 'square', gain: 0.045, filter: { f0: 2000 } })
-      })()
+        hit(t, rec('card'), { gain: 0.35, rate: 1.1 })
+        note(t, 81, { dur: 0.3, gain: 0.05 })
+        note(t + 0.06, 76, { dur: 0.4, gain: 0.05 })
+      })
     },
-    /** A tally line counting in; n climbs a step each line. */
+    /** A tally line counting in: a chip, a step higher each line. */
     tally(n) {
-      play('tally', (t) => osc(ctx, chain.out, { t, dur: 0.1, f0: midiHz(PENTA[Math.min(n + 2, PENTA.length - 1)]), type: 'square', gain: 0.045, filter: { f0: 3000, f1: 1200 }, sends: verb(0.3) }))()
+      play('tally', (t) => {
+        hit(t, take('chip-1', 'chip-2'), { rate: 0.95 + n * 0.08, gain: 0.35 })
+        note(t, PENTA[Math.min(n + 2, PENTA.length - 1)], { dur: 0.4, gain: 0.05, sends: verb(0.3) })
+      })
     },
-    /** A new best score: a short fanfare. */
+    /** A new best score: a bell and a vibraphone fanfare. */
     newBest() {
       play('newBest', (t) => {
-        ;[[69, 0], [73, 0.1], [76, 0.2], [81, 0.3]].forEach(([n, d]) => osc(ctx, chain.out, { t: t + d, dur: d === 0.3 ? 0.9 : 0.2, f0: midiHz(n), type: 'sawtooth', detune: [-8, 8], gain: 0.06, filter: { f0: 4000, f1: 1800 }, sends: verb(0.5) }))
-        noise(ctx, chain.out, { t: t + 0.3, dur: 1, gain: 0.06, filter: { type: 'highpass', f0: 6000 }, sends: verb(0.5) })
-      })()
+        hit(t + 0.3, rec('bell'), { gain: 0.35, sends: verb(0.6) })
+        ;[[69, 0], [73, 0.1], [76, 0.2], [81, 0.3]].forEach(([n, d]) => note(t + d, n, { dur: d === 0.3 ? 1.6 : 0.5, gain: 0.08, tremolo: d === 0.3 ? 5.5 : 0, sends: verb(0.5) }))
+      })
     },
-    /** Something bought in the Hangar. */
+    /** Something bought in the Hangar: a handful of chips and an arpeggio. */
     buy() {
-      play('buy', (t) => [69, 72, 76, 81].forEach((n, i) => osc(ctx, chain.out, { t: t + i * 0.08, dur: 0.3, f0: midiHz(n), type: 'triangle', gain: 0.08, sends: verb(0.5) })))()
+      play('buy', (t) => {
+        hit(t, rec('chips-handle'), { gain: 0.4 })
+        ;[69, 72, 76, 81].forEach((n, i) => note(t + 0.05 + i * 0.08, n, { dur: 0.6, gain: 0.07, sends: verb(0.5) }))
+      })
     },
-    /** Not enough stars. */
+    /** Not enough stars: a dull knock and a low note. */
     denied() {
-      play('denied', (t) => osc(ctx, chain.out, { t, dur: 0.2, f0: 155, type: 'sawtooth', detune: [-20, 20], gain: 0.08, filter: { f0: 900 } }))()
+      play('denied', (t) => {
+        hit(t, rec('knock'), { rate: 0.7, gain: 0.45 })
+        note(t, 45, { dur: 0.4, gain: 0.09 })
+      })
     }
   }
-  return sfx
 }
+

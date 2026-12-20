@@ -19,7 +19,7 @@ Answers from the kickoff interview ([kickoff.md](../../docs/game-design/kickoff.
 | Session and structure | Endless runs of 1–4 minutes, score from distance, gates and stardust |
 | Like which game? | *(assumed)* Color Switch, Race the Sun / endless dodgers, Pulse Rocket (what it replaces) |
 | Audience and difficulty | Anyone can pick it up; the speed ramp makes it a challenge *(assumed)* |
-| Assets | None, everything drawn in code *(assumed)* |
+| Assets | Drawn in code; sound effects and drum hits from Kenney's CC0 packs (`assets/CREDITS.md`) |
 | Sound and music | Synthwave loop whose tempo follows the run's speed; zappy flip and gate sounds |
 | Progression | Best score and farthest distance; stars from every run are banked and spent on ship colours in the Hangar |
 
@@ -75,38 +75,40 @@ Answers from the kickoff interview ([kickoff.md](../../docs/game-design/kickoff.
 - **Hero idea:** ship streaking up-right through gates and rocks on the right half; calm starfield bottom-left
 
 ## Audio
-Everything is synthesised in code (no files): `voices.js` holds the shared voices (filtered, detuned oscillators and noise with sweeps, a generated reverb, an echo), `music.js` the score, `sfx.js` the effects. Both play on the runtime's buses (`audio.buses.music` / `.sfx`), so the Settings sliders work as before.
+Synthwave, but played rather than purely electronic. `voices.js` holds the shared voices: recorded one-shots (`assets/sfx/`, Kenney CC0, loaded once at startup with `createBank`), instruments modelled in code (a plucked string by Karplus-Strong, rendered once per note a couple of notes per frame ahead of need, and a struck mallet bar with optional vibraphone tremolo), filtered detuned oscillators and noise, a generated reverb and an echo. `music.js` is the score, `sfx.js` the effects. Both play on the runtime's buses (`audio.buses.music` / `.sfx`), so the Settings sliders work as before.
 
-**Music:** synthwave in A minor, arranged rather than looped. Four chord progressions (Am F C G · Am Em F G · F G Em Am · Am G F E) rotate every 8 bars. Tempo 112 → 150 BPM with speed (title 96, results 88). Layers change only on a bar line:
+**Music:** A minor, arranged rather than looped. Four chord progressions (Am F C G · Am Em F G · F G Em Am · Am G F E) rotate every 8 bars. Tempo 112 → 150 BPM with speed (title 96, results 88).
+- **Instruments:** a recorded thud with a short sine under it (kick); a recorded wooden knock and a breath of noise (snare); slices of a recorded shaker, a different grain each hit (hats); a recorded struck plate (cymbal); a plucked bass over a little filtered saw and a sine an octave down; a plucked-string arpeggio (harp-like); a warm triangle pad; a vibraphone lead.
+- **Layers** change only on a bar line:
 
 | When | What plays |
 |---|---|
-| Title | pad, sparse arpeggio, slow bass; no drums |
+| Title | pad, sparse plucked arpeggio, slow bass; no drums |
 | Run start | + kick, driving bass, full arpeggio |
-| Stage 1 (30 s) or ×2 | + closed hats, snare on 2 and 4 |
-| Stage 2 (55 s) or ×3 | + open off-beat hats and sixteenths; bass bounces an octave |
-| ×5 (overdrive) | + lead melody |
-| Results | pad and a dark arpeggio |
+| Stage 1 (30 s) or ×2 | + shaker, snare on 2 and 4 |
+| Stage 2 (55 s) or ×3 | + open shaker on the off-beat and sixteenths; bass bounces an octave |
+| ×5 (overdrive) | + vibraphone melody |
+| Results | pad and a soft arpeggio |
 
-Filters open as the multiplier climbs; everything but the drums pumps under the kick; the arpeggio and lead go through a dotted-eighth echo and the reverb. A new stage plays a riser and a cymbal on the next downbeat; a death closes a filter over the whole mix until the results music starts.
+Filters open as the multiplier climbs; everything but the drums pumps under the kick; the arpeggio and lead go through a dotted-eighth echo and the reverb. A new stage plays a riser and a cymbal on the next downbeat; a death closes a filter over the whole mix until the results music starts. The calm screens play a little louder (fewer layers) so they sit level with a run.
 
-**SFX** (pitched ones in A minor pentatonic, so they sit in the music's key; the same sound restarts at most every 40 ms):
+**SFX** (each built on a recording; notes on a mallet in A minor pentatonic, the music's key; the same sound restarts at most every 40 ms; repeated ones rotate takes or vary pitch):
 
 | Event | Sound |
 |---|---|
-| Flip | band-passed swish (up to colour B, down to A) + a filtered chirp |
-| Gate | thump + noise crack + a triad that climbs with the multiplier |
-| Late flip | four-note sparkle up high, in reverb |
-| Multiplier up | rising saw arpeggio over a whoosh |
-| Star | sine bell walking up the scale along a line of stars (resets after 0.6 s) |
-| Shield ready / broken | rising chord swell / glass shatter + falling ping |
-| Streak lost | filtered saw sagging down |
-| Death | sub boom + roar under a closing filter + falling saw |
-| Menu move / choose / back | soft tick / two-note up / two-note down |
-| Tally line / new best | rising plucks / a fanfare on the score line |
-| Hangar buy / not enough stars | arpeggio / low buzz |
+| Flip | cloth swish, pitched up to colour B and down to A, + a soft chirp |
+| Gate | glass hit + a low thump + a struck triad that climbs with the multiplier |
+| Late flip | high glass + a quick vibraphone run |
+| Multiplier up | swish into a rising vibraphone arpeggio |
+| Star | a mallet note walking up the scale along a line of stars (resets after 0.6 s) |
+| Shield ready / broken | struck bell under a chord / breaking glass and a thud |
+| Streak lost | dull wooden knock and two low notes falling |
+| Death | metal crash and a heavy hit over a deep boom and a darkening roar |
+| Menu move / choose / back | a ceramic chip / chips stacking and two notes up / a card laid down and two notes down |
+| Tally line / new best | a chip, higher each line / a bell and a vibraphone fanfare on the score line |
+| Hangar buy / not enough stars | a handful of chips and an arpeggio / a dull knock and a low note |
 
-Levels (offline render, music slider 0.8): music peaks about 0.6, effects about 0.62, nothing clips; the music's energy above 250 Hz is within 6 dB of the whole mix, so it holds up on a phone speaker.
+Levels (offline render, music slider 0.8): a run's music and effects peak about 0.7–0.86, nothing clips; the music's energy above 250 Hz is within 4 dB of the whole mix, so it holds up on a phone speaker.
 
 ## Scope
 **v1 must-haves**
@@ -158,7 +160,7 @@ Levels (offline render, music slider 0.8): music peaks about 0.6, effects about 
 
 ## Changelog
 - 1.0.0: First version.
-- 1.5.0: New sound. The music is an arrangement that builds through a run (drums at the first stage, open hats and a bouncing bass at the second, a lead melody at ×5, filters opening with the multiplier, a pumping mix with echo and reverb, four rotating progressions, a riser and cymbal on each stage, a filter-dive on death, its own results music). Every effect is layered (body, transient, reverb tail) and in the music's key; menus now tick and click; a new best plays a fanfare on the tally.
+- 1.5.0: New sound, played rather than purely electronic. The music is an arrangement that builds through a run: recorded drums (a thud, a wooden knock, a shaker, a struck plate) at the first stage, open shaker and a bouncing plucked bass at the second, a vibraphone melody at ×5, plucked-string arpeggios and a warm pad, filters opening with the multiplier, a pumping mix with echo and reverb, four rotating progressions, a riser and cymbal on each stage, a filter-dive on death, its own results music. Every effect is built on a Kenney CC0 recording (glass, metal, wood, cloth, ceramic chips) with mallet notes in the music's key; menus now sound; a new best plays a fanfare on the tally.
 - 1.4.1: Runtime files updated to the kit's current ones, so on a TV the game draws one pixel per CSS pixel and Graphics starts on Low. Graphics Low draws lighter glow: one glow pass instead of three on strokes and titles, the sky (gradient and nebula) drawn once and copied, every other star and half the sparks. Normal and High look as before.
 - 1.4.0: Swapping gates removed (the ghost gate, dashed swap line and flicker were confusing and disorienting). In their place from 80 s: **sliding gates**, where a split gate's colour divider or a narrow gap's opening glides side to side, so you track your lane or flip instead of guessing when it changes.
 - 1.3.0: New scoring. Score comes only from gates (50), late flips (+50) and stars (10), all times the multiplier; distance is its own record. The multiplier is a streak (×2 at 5, ×3 at 10, ×4 at 20, ×5 at 35; late flips count double), shown with a bar in the HUD and reset by a wasted flip or a broken shield. 120 stars in one run charge a one-hit shield. Stars are banked and spend in the new Hangar on ship colours (★ 300 / 750 / 1 500 / 3 000). Game over counts up a tally (gates, late flips, stars) before the score. Saves move to v2: best score resets (old scores counted distance), farthest distance and colours already earned are kept.

@@ -584,6 +584,8 @@ function passGate(g) {
   }
   ring(o + s.x, shipY(), c)
   g.shattered = g.seg
+  g.hitAt = state.clock
+  g.hitX = s.x
 }
 
 /** Is a gate on its way (or being crossed right now)? A flip without one is wasted. */
@@ -1021,7 +1023,7 @@ function draw() {
   ctx.save()
   if (state.shake > 0 && !settings.data.reducedShake) ctx.translate((Math.random() - 0.5) * 22 * state.shake, (Math.random() - 0.5) * 22 * state.shake)
   const moving = state.screen === 'playing' && state.dying <= 0
-  drawBackdrop(ctx, w, h, { stars, scroll: state.bgScroll, speed: state.screen === 'title' ? 500 : moving ? state.speed : 0, t: state.clock, tint: colors()[state.ship.which] })
+  drawBackdrop(ctx, w, h, { stars, scroll: state.bgScroll, speed: state.screen === 'title' ? 500 : moving ? state.speed : 0, t: state.clock, ox: ox() })
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
 
@@ -1257,7 +1259,7 @@ function drawTitle() {
   const next = gy < sy ? 1 - title.which : title.which
   const mid = 220
   const fade = Math.max(0, Math.min(1, (gy - top + 160) / 160, (bottom + 160 - gy) / 160))
-  drawGate(ctx, gy, [{ x0: 0, x1: cx - mid / 2, which: 1 - next }, { x0: cx - mid / 2, x1: cx + mid / 2, which: next }, { x0: cx + mid / 2, x1: w, which: 1 - next }], { colors: c, t: state.clock, thick: 24, alpha: fade })
+  drawGate(ctx, gy, [{ x0: 0, x1: cx - mid / 2, which: 1 - next }, { x0: cx - mid / 2, x1: cx + mid / 2, which: next }, { x0: cx + mid / 2, x1: w, which: 1 - next }], { colors: c, t: state.clock, alpha: fade })
   drawShip(ctx, cx, sy + Math.sin(state.clock * 2) * 8, { colors: c, which: title.which, flip: title.flipT, scale: 1.8, t: state.clock, thrust: 1.5 })
   drawControlTags(tagsY)
 
@@ -1288,21 +1290,17 @@ function drawPlay() {
   const c = colors()
   const s = state.ship
   const w = fit.w
-  // Column edges, faint, so the play area reads on wide screens.
-  if (o > 0) {
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'
-    ctx.fillRect(0, 0, o, fit.h)
-    ctx.fillRect(o + TUNING.column, 0, w - o - TUNING.column, fit.h)
-  }
   for (const th of state.things) {
     if (th.y < -200 || th.y > fit.h + 120) continue
     if (th.kind === 'rock') drawRock(ctx, o + th.x, th.y, th.r, th.shape, th.angle)
     else if (th.kind === 'dust') {
       if (!th.taken) drawDust(ctx, o + th.x, th.y, state.clock)
     } else if (th.kind === 'gate') {
-      const segs = th.segs.map((g, i) => ({ x0: o + g.x0 - (i === 0 ? o : 0), x1: o + g.x1 + (i === th.segs.length - 1 ? w - o - TUNING.column : 0), which: g.which, gone: g === th.shattered }))
-      const visible = segs.filter((g) => !g.gone)
-      drawGate(ctx, th.y, visible, { colors: c, t: state.clock })
+      // The segment the ship broke fades out while the surface ripples from where it went through.
+      const age = th.hitAt === undefined ? 0 : state.clock - th.hitAt
+      const segs = th.segs.map((g, i) => ({ x0: o + g.x0 - (i === 0 ? o : 0), x1: o + g.x1 + (i === th.segs.length - 1 ? w - o - TUNING.column : 0), which: g.which, fade: g === th.shattered ? Math.max(0, 1 - age / 0.3) : 1 }))
+      const hit = th.hitAt === undefined ? null : { x: o + th.hitX, age }
+      drawGate(ctx, th.y, segs.filter((g) => g.fade > 0), { colors: c, t: state.clock, hit })
     }
   }
   // Trail.

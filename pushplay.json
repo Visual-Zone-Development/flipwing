@@ -12,6 +12,7 @@
     "cover": "art/cover.html",
     "hero": "art/hero.html"
   },
+  "bestOn": ["phone"],
   "controls": "gamepad",
   "inputs": [
     "gamepad",
